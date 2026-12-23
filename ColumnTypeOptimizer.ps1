@@ -1547,6 +1547,18 @@ function Get-PendingChanges {
 # -------------------------------------------------------------
 # MAIN FORM
 # -------------------------------------------------------------
+function Add-DisabledLook {
+    # A flat button keeps its fill when disabled, which leaves dark text on a dark fill.
+    param([System.Windows.Forms.Button]$Button)
+    $state = @{ Back = $Button.BackColor }
+    $apply = {
+        if ($Button.Enabled) { $Button.BackColor = $state.Back }
+        else { $state.Back = $Button.BackColor; $Button.BackColor = [System.Drawing.Color]::FromArgb(214, 214, 214) }
+    }.GetNewClosure()
+    $Button.Add_EnabledChanged($apply)
+    if (-not $Button.Enabled) { & $apply }
+}
+
 function New-MainForm {
     # ============================================================
     # Form shell
@@ -1564,7 +1576,7 @@ function New-MainForm {
     # ============================================================
     $hdr = New-Object System.Windows.Forms.Panel
     $hdr.Dock      = 'Top'
-    $hdr.Height    = 58
+    $hdr.Height    = 66
     $hdr.BackColor = [System.Drawing.Color]::FromArgb(48, 48, 48)
 
     $lblTitleHdr = New-Object System.Windows.Forms.Label
@@ -1575,11 +1587,11 @@ function New-MainForm {
     $lblTitleHdr.Location  = New-Object System.Drawing.Point(16, 7)
 
     $lblSubHdr = New-Object System.Windows.Forms.Label
-    $lblSubHdr.Text      = 'Profile nvarchar(max)/text columns and apply optimised replacement types'
+    $lblSubHdr.Text      = 'Profile nvarchar(max)/text columns and apply optimized replacement types'
     $lblSubHdr.ForeColor = [System.Drawing.Color]::FromArgb(200, 200, 200)
     $lblSubHdr.Font      = New-Object System.Drawing.Font('Segoe UI', 9)
     $lblSubHdr.AutoSize  = $true
-    $lblSubHdr.Location  = New-Object System.Drawing.Point(18, 34)
+    $lblSubHdr.Location  = New-Object System.Drawing.Point(18, 38)
 
     $hdr.Controls.AddRange(@($lblTitleHdr, $lblSubHdr))
     $form.Controls.Add($hdr)
@@ -1672,6 +1684,7 @@ function New-MainForm {
         $btn.ForeColor = [System.Drawing.Color]::White
         $btn.FlatAppearance.BorderSize = 0
         $btn.Enabled   = $true
+        Add-DisabledLook $btn
         return $btn
     }
 

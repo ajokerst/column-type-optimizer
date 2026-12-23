@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 - 2026-12-23
+
+- Buttons that are turned off are readable.
+- The line under the title is no longer cut off.
+
 ## 1.0.0 - 2026-12-23 - First public version
 
 Fixes:
