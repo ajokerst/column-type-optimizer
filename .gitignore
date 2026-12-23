@@ -1,0 +1,6 @@
+*.log
+*.sql
+*.csv
+.env
+out/
+exports/
