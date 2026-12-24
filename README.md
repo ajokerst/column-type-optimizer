@@ -4,7 +4,7 @@ A Windows GUI (PowerShell) that profiles `nvarchar(max)`, `varchar(max)`, `text`
 
 ## WARNING: test on a copy first
 
-**This tool alters live tables. Run it against a copy of your database before you run it on anything you care about.** It has safety checks, but it has only been tested with stubbed database calls, not against a real SQL Server. Take your own backup or note the point-in-time restore time before you start.
+**This tool alters live tables. Run it against a copy of your database before you run it on anything you care about.** It has safety checks, but it has been tested on SQL Server 2022 only, not on Azure SQL. Take your own backup or note the point-in-time restore time before you start.
 
 To make a copy in the Azure portal:
 
