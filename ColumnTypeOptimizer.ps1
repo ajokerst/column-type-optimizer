@@ -331,11 +331,16 @@ function Get-ProfiledType {
     $q_tbl = Get-QualifiedName $SchemaName $TableName
     $q_col = ConvertTo-SqlName $ColName
     # text/ntext must be cast first so LEN(), TRY_CAST(), LIKE all work cleanly
-    $castExpr = if ($CurrentType -in @('text','ntext')) {
-        "CAST($q_col AS nvarchar(max))"
-    } else { $q_col }
+    $castExpr = switch ($CurrentType) {
+        'text'  { "CAST($q_col AS varchar(max))" }
+        'ntext' { "CAST($q_col AS nvarchar(max))" }
+        default { $q_col }
+    }
 
     $bytesPerChar = if ($CurrentType -in @('nvarchar(max)','ntext')) { 2 } else { 1 }
+    # TRY_CAST raises an error, instead of returning NULL, for some very long values.
+    # No number, date or GUID is that long, so those values count as "does not fit".
+    $shortExpr = "CASE WHEN DATALENGTH($castExpr) <= $(4000 * $bytesPerChar) THEN CAST($castExpr AS nvarchar(4000)) END"
 
     # Deprecated-type note (G12)
     $deprecatedNote = if ($CurrentType -in @('text','ntext')) {
@@ -357,7 +362,7 @@ SELECT
   -- DATALENGTH, not LEN: LEN ignores trailing spaces
   MAX(DATALENGTH($castExpr) / $bytesPerChar)   AS MaxLen,
   MIN(DATALENGTH($castExpr) / $bytesPerChar)   AS MinLen,
-  COUNT($q_col)         AS NonNullRows,
+  COUNT($castExpr)      AS NonNullRows,
   COUNT(*)              AS TotalRows,
 
   -- Boolean (G2: check before TINYINT)
@@ -367,13 +372,13 @@ SELECT
             OR $castExpr IN ('0','1')   THEN 1 ELSE 0 END) AS BitFit,
 
   -- Integer range fits
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS tinyint)  IS NOT NULL THEN 1 ELSE 0 END) AS TinyIntFit,
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS smallint) IS NOT NULL THEN 1 ELSE 0 END) AS SmallIntFit,
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS int)      IS NOT NULL THEN 1 ELSE 0 END) AS IntFit,
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS bigint)   IS NOT NULL THEN 1 ELSE 0 END) AS BigIntFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS tinyint)  IS NOT NULL THEN 1 ELSE 0 END) AS TinyIntFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS smallint) IS NOT NULL THEN 1 ELSE 0 END) AS SmallIntFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS int)      IS NOT NULL THEN 1 ELSE 0 END) AS IntFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS bigint)   IS NOT NULL THEN 1 ELSE 0 END) AS BigIntFit,
 
   -- Exact numeric (G3)
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS decimal(38,10)) IS NOT NULL THEN 1 ELSE 0 END) AS DecimalFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS decimal(38,10)) IS NOT NULL THEN 1 ELSE 0 END) AS DecimalFit,
   -- Actual max scale in the data (drives decimal(p,s) precision)
   MAX(CASE
         WHEN CHARINDEX('.', CAST($castExpr AS varchar(50))) > 0
@@ -382,20 +387,20 @@ SELECT
       END) AS MaxDecimalScale,
 
   -- Date / time fits
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS date)          IS NOT NULL THEN 1 ELSE 0 END) AS DateFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS date)          IS NOT NULL THEN 1 ELSE 0 END) AS DateFit,
   -- TIME: passes time cast AND does NOT pass date cast (pure time strings)
   SUM(CASE WHEN $q_col IS NULL
-            OR (TRY_CAST($castExpr AS time(7)) IS NOT NULL
-                AND TRY_CAST($castExpr AS date) IS NULL)             THEN 1 ELSE 0 END) AS TimeFit,
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS datetime2(7)) IS NOT NULL THEN 1 ELSE 0 END) AS DateTimeFit,
+            OR (TRY_CAST($shortExpr AS time(7)) IS NOT NULL
+                AND TRY_CAST($shortExpr AS date) IS NULL)             THEN 1 ELSE 0 END) AS TimeFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS datetime2(7)) IS NOT NULL THEN 1 ELSE 0 END) AS DateTimeFit,
   -- DATETIMEOFFSET: cast succeeds AND string contains an explicit offset or trailing Z
   SUM(CASE WHEN $q_col IS NULL
-            OR (TRY_CAST($castExpr AS datetimeoffset(7)) IS NOT NULL
+            OR (TRY_CAST($shortExpr AS datetimeoffset(7)) IS NOT NULL
                 AND (PATINDEX('%[+-][0-9][0-9]:[0-9][0-9]', $castExpr) > 0
                      OR $castExpr LIKE '%Z' OR $castExpr LIKE '%z')) THEN 1 ELSE 0 END) AS TrueOffsetFit,
 
   -- GUID 
-  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($castExpr AS uniqueidentifier) IS NOT NULL THEN 1 ELSE 0 END) AS GuidFit,
+  SUM(CASE WHEN $q_col IS NULL OR TRY_CAST($shortExpr AS uniqueidentifier) IS NOT NULL THEN 1 ELSE 0 END) AS GuidFit,
 
   -- JSON heuristic : value starts with { or [
   SUM(CASE WHEN $q_col IS NOT NULL AND LEFT(LTRIM($castExpr),1) IN ('{','[') THEN 1 ELSE 0 END) AS JsonCount

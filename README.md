@@ -102,7 +102,8 @@ Primary keys, unique constraints, rowstore indexes (key order, included columns,
 
 ## Known limitations
 
-- The database behaviour has not been tested against a real server.
+- Tested on SQL Server 2022. Signing in to Azure and running against Azure SQL have not been tested.
+- A filtered index that compares the column with a constant of another type, such as `N'open'` on a new `varchar` column, cannot be recreated. The change is rolled back and nothing is altered.
 - The table is locked and unavailable for the whole operation. On large tables this can take a long time and use a lot of log space. Each statement times out after 1 hour; a timeout rolls back.
 - The window does not respond while changes are applied. Do not close it.
 - The backup table holds data only: no indexes, keys or permissions.
@@ -128,6 +129,8 @@ A failed Apply needs no restore: it is rolled back. To get old values back after
 ## Tests
 
 `pwsh -NoProfile -File .\tests\Test-ColumnTypeOptimizer.ps1` runs offline tests of the SQL builders and the transaction flow with a stubbed database.
+
+`tests/Test-WithSqlServer.ps1` creates a table on a real SQL Server, applies changes and checks that every value stays the same. It creates and drops a database named `TypeTest`, so only use a throwaway server. Both run on GitHub after every push.
 
 ## License
 

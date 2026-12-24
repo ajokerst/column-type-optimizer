@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 - 2026-12-23
+
+- `text` and `ntext` columns can be analysed. Before, the analysis stopped with an error and gave no suggestion.
+- Columns with very long values can be analysed. Before, one long value could stop the analysis of that column.
+- Lengths of `text` columns are no longer counted double.
+- Added tests that run the analysis and Apply Changes on a real SQL Server.
+
 ## 1.0.1 - 2026-12-23
 
 - Buttons that are turned off are readable.
