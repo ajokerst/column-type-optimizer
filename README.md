@@ -2,6 +2,10 @@
 
 A Windows GUI (PowerShell) that profiles `nvarchar(max)`, `varchar(max)`, `text` and `ntext` columns in an Azure SQL database, suggests tighter types, and applies the changes you pick. It is for database developers and DBAs cleaning up tables that were loaded with oversized text columns.
 
+![Eleven columns of a sample table with their current type, suggested type and new type](docs/screenshots/window.png)
+
+*Sample data.*
+
 ## WARNING: test on a copy first
 
 **This tool alters live tables. Run it against a copy of your database before you run it on anything you care about.** It has safety checks, but it has been tested on SQL Server 2022 only, not on Azure SQL. Take your own backup or note the point-in-time restore time before you start.
